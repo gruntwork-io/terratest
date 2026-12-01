@@ -102,6 +102,12 @@ func TestIsExistingWorkspace(t *testing.T) {
 		{out: "  default\n* foo\n", name: "foobar", expected: false},
 		{out: "* default\n  foo\n", name: "foobar", expected: false},
 		{out: "* default\n  foo\n", name: "foo", expected: true},
+		// A longer name that only ends with the requested name is a different workspace.
+		{out: "* myfoo", name: "foo", expected: false},
+		{out: "  myfoo\n* default\n", name: "foo", expected: false},
+		{out: "* myfoo\n  foo\n", name: "foo", expected: true},
+		{out: "  foo\n* myfoo\n", name: "foo", expected: true},
+		{out: "* foo\n  myfoo\n", name: "myfoo", expected: true},
 	}
 
 	for _, testCase := range testCases {
