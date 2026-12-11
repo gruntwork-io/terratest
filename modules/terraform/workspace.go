@@ -93,11 +93,13 @@ func WorkspaceDeleteContextE(t testing.TestingT, ctx context.Context, options *O
 }
 
 // IsExistingWorkspace checks if a workspace with the given name exists in the terraform workspace list output.
+// The current workspace is marked with a leading "* ". That marker and surrounding space are ignored, and the
+// remaining text must equal name. A longer name that only ends with name does not match.
 func IsExistingWorkspace(out string, name string) bool {
-	workspaces := strings.Split(out, "\n")
-
-	for _, ws := range workspaces {
-		if strings.HasSuffix(ws, name) {
+	for _, ws := range strings.Split(out, "\n") {
+		ws = strings.TrimSpace(ws)
+		ws = strings.TrimPrefix(ws, "* ")
+		if ws == name {
 			return true
 		}
 	}
