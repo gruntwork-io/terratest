@@ -38,8 +38,9 @@ func IsMetadataLine(line string) bool {
 // Example: "20:41:53.564 INFO   Generating unit father..."
 var newLogLinePattern = regexp.MustCompile(`^\d{2}:\d{2}:\d{2}\.\d{3}\s+(INFO|WARN|ERROR|DEBUG|TRACE|STDOUT|STDERR)\s+`)
 
-// tgMetadataPattern matches terragrunt metadata lines like "Group 1" or "- Unit ./foo"
-var tgMetadataPattern = regexp.MustCompile(`^(Group \d+|- Unit )`)
+// tgMetadataPattern matches terragrunt metadata lines like "Group 1" or "- Unit ./foo",
+// as well as the unit tree lines printed by Terragrunt 1.2+ (".", "├── bar", "│   ╰── nested", "╰── foo").
+var tgMetadataPattern = regexp.MustCompile(`^(Group \d+|- Unit |\.$|[├└╰│])`)
 
 // IsLogLine checks if a line is a terragrunt log line.
 func IsLogLine(line string) bool {
