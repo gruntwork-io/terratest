@@ -1,29 +1,16 @@
 name: GCP Integration Tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'modules/gcp/**'
-      - 'test/gcp/**'
-      - 'examples/terraform-gcp-*/**'
-      - 'examples/packer-basic-example/build-gcp.pkr.hcl'
-      - 'go.mod'
-      - 'go.sum'
-      - '.github/workflows/gcp-integration-tests.yml'
+  # Each run creates VMs, so it runs only for pull requests that change the GCP module, its tests or this workflow,
+  # and not again after merge.
   pull_request:
     paths:
       - 'modules/gcp/**'
       - 'test/gcp/**'
-      - 'examples/terraform-gcp-*/**'
-      - 'examples/packer-basic-example/build-gcp.pkr.hcl'
-      - 'go.mod'
-      - 'go.sum'
       - '.github/workflows/gcp-integration-tests.yml'
   workflow_dispatch:
 
-# Every run creates VMs in the test project. A newer push waits for the run in progress instead of cancelling it,
-# because a cancelled run skips its terraform destroy and leaves the VMs behind.
+# A newer push waits instead of cancelling: a cancelled run skips terraform destroy and leaves VMs behind.
 concurrency:
   group: gcp-integration-tests-${{ github.ref }}
   cancel-in-progress: false
