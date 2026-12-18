@@ -19,7 +19,7 @@ variable "gcp_zone" {
 
 source "googlecompute" "ubuntu-bionic" {
   image_family        = "terratest"
-  image_name          = "terratest-packer-example-${formatdate("YYYYMMDD-hhmm", timestamp())}"
+  image_name          = "terratest-packer-example-${formatdate("YYYYMMDD-hhmmss", timestamp())}-${substr(uuidv4(), 0, 6)}"
   project_id          = var.gcp_project_id
   source_image_family = "ubuntu-2204-lts"
   ssh_username        = "ubuntu"

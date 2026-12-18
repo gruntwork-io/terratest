@@ -6,6 +6,8 @@ on:
     paths:
       - 'modules/gcp/**'
       - 'test/gcp/**'
+      - 'examples/terraform-gcp-*/**'
+      - 'examples/packer-basic-example/build-gcp.pkr.hcl'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/gcp-integration-tests.yml'
@@ -13,14 +15,27 @@ on:
     paths:
       - 'modules/gcp/**'
       - 'test/gcp/**'
+      - 'examples/terraform-gcp-*/**'
+      - 'examples/packer-basic-example/build-gcp.pkr.hcl'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/gcp-integration-tests.yml'
   workflow_dispatch:
 
+# Every run creates VMs in the test project. A newer push waits for the run in progress instead of cancelling it,
+# because a cancelled run skips its terraform destroy and leaves the VMs behind.
+concurrency:
+  group: gcp-integration-tests-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   gcp-integration-tests:
     name: GCP Integration Tests
+    # Pull requests from forks and from Dependabot get no repository secrets, so they cannot sign in to Google Cloud.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -78,6 +93,10 @@ jobs:
           fi
 
       - name: Run GCP integration tests
+        env:
+          # packer init downloads the googlecompute plugin through the GitHub API, which rate limits anonymous calls
+          # per runner address.
+          PACKER_GITHUB_API_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           mkdir -p /tmp/logs
