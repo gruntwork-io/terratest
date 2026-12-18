@@ -108,6 +108,9 @@ func TestIsExistingWorkspace(t *testing.T) {
 		{out: "* myfoo\n  foo\n", name: "foo", expected: true},
 		{out: "  foo\n* myfoo\n", name: "foo", expected: true},
 		{out: "* foo\n  myfoo\n", name: "myfoo", expected: true},
+		// Older Terragrunt (e.g. 0.72.0) prefixes each workspace list line with log metadata.
+		{out: "10:31:38.802 STDOUT tofu:   default\n10:31:38.802 STDOUT tofu: * foo\n", name: "foo", expected: true},
+		{out: "10:31:38.802 STDOUT tofu:   default\n10:31:38.802 STDOUT tofu: * myfoo\n", name: "foo", expected: false},
 	}
 
 	for _, testCase := range testCases {
