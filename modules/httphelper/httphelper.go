@@ -48,6 +48,19 @@ func optionsContext(ctx context.Context) context.Context {
 	return context.Background()
 }
 
+// doWithRetryContext retries action until it succeeds, the budget is exhausted, or ctx is done.
+// A nil context behaves as context.Background(). The interface helper is used because
+// DoWithRetryContextE type-asserts a nil result when the context is already finished and panics.
+func doWithRetryContext(t testing.TestingT, ctx context.Context, description string, retries int, sleepBetweenRetries time.Duration, action func() (string, error)) (string, error) {
+	out, err := retry.DoWithRetryInterfaceContextE(t, optionsContext(ctx), description, retries, sleepBetweenRetries, func() (any, error) {
+		return action()
+	})
+
+	text, _ := out.(string)
+
+	return text, err
+}
+
 // HTTPGetContext performs an HTTP GET on the given URL with an optional custom TLS configuration and returns the HTTP
 // status code and body. The provided context is used for the HTTP request. If there's any error, fail the test.
 func HTTPGetContext(t testing.TestingT, ctx context.Context, url string, tlsConfig *tls.Config) (int, string) {
@@ -188,6 +201,7 @@ func HttpGetWithCustomValidationWithOptionsE(t testing.TestingT, options HttpGet
 
 // HTTPGetWithRetryContext repeatedly performs an HTTP GET on the given URL until the given status code and body are
 // returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPGetWithRetryContext(t testing.TestingT, ctx context.Context, url string, tlsConfig *tls.Config, expectedStatus int, expectedBody string, retries int, sleepBetweenRetries time.Duration) {
 	options := HttpGetOptions{Context: ctx, Url: url, TlsConfig: tlsConfig, Timeout: defaultTimeoutSeconds}
 	HttpGetWithRetryWithOptions(t, options, expectedStatus, expectedBody, retries, sleepBetweenRetries)
@@ -195,6 +209,7 @@ func HTTPGetWithRetryContext(t testing.TestingT, ctx context.Context, url string
 
 // HTTPGetWithRetryContextE repeatedly performs an HTTP GET on the given URL until the given status code and body are
 // returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPGetWithRetryContextE(t testing.TestingT, ctx context.Context, url string, tlsConfig *tls.Config, expectedStatus int, expectedBody string, retries int, sleepBetweenRetries time.Duration) error {
 	options := HttpGetOptions{Context: ctx, Url: url, TlsConfig: tlsConfig, Timeout: defaultTimeoutSeconds}
 
@@ -217,7 +232,7 @@ func HttpGetWithRetryWithOptions(t testing.TestingT, options HttpGetOptions, exp
 //
 //nolint:staticcheck,revive // preserving existing function name
 func HttpGetWithRetryWithOptionsE(t testing.TestingT, options HttpGetOptions, expectedStatus int, expectedBody string, retries int, sleepBetweenRetries time.Duration) error {
-	_, err := retry.DoWithRetryContextE(t, context.Background(), "HTTP GET to URL "+options.Url, retries, sleepBetweenRetries, func() (string, error) {
+	_, err := doWithRetryContext(t, options.Context, "HTTP GET to URL "+options.Url, retries, sleepBetweenRetries, func() (string, error) {
 		return "", HttpGetWithValidationWithOptionsE(t, options, expectedStatus, expectedBody)
 	})
 
@@ -226,6 +241,7 @@ func HttpGetWithRetryWithOptionsE(t testing.TestingT, options HttpGetOptions, ex
 
 // HTTPGetWithRetryWithCustomValidationContext repeatedly performs an HTTP GET on the given URL until the given
 // validation function returns true or max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPGetWithRetryWithCustomValidationContext(t testing.TestingT, ctx context.Context, url string, tlsConfig *tls.Config, retries int, sleepBetweenRetries time.Duration, validateResponse func(int, string) bool) {
 	options := HttpGetOptions{Context: ctx, Url: url, TlsConfig: tlsConfig, Timeout: defaultTimeoutSeconds}
 	HttpGetWithRetryWithCustomValidationWithOptions(t, options, retries, sleepBetweenRetries, validateResponse)
@@ -233,6 +249,7 @@ func HTTPGetWithRetryWithCustomValidationContext(t testing.TestingT, ctx context
 
 // HTTPGetWithRetryWithCustomValidationContextE repeatedly performs an HTTP GET on the given URL until the given
 // validation function returns true or max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPGetWithRetryWithCustomValidationContextE(t testing.TestingT, ctx context.Context, url string, tlsConfig *tls.Config, retries int, sleepBetweenRetries time.Duration, validateResponse func(int, string) bool) error {
 	options := HttpGetOptions{Context: ctx, Url: url, TlsConfig: tlsConfig, Timeout: defaultTimeoutSeconds}
 
@@ -255,7 +272,7 @@ func HttpGetWithRetryWithCustomValidationWithOptions(t testing.TestingT, options
 //
 //nolint:staticcheck,revive // preserving existing function name
 func HttpGetWithRetryWithCustomValidationWithOptionsE(t testing.TestingT, options HttpGetOptions, retries int, sleepBetweenRetries time.Duration, validateResponse func(int, string) bool) error {
-	_, err := retry.DoWithRetryContextE(t, context.Background(), "HTTP GET to URL "+options.Url, retries, sleepBetweenRetries, func() (string, error) {
+	_, err := doWithRetryContext(t, options.Context, "HTTP GET to URL "+options.Url, retries, sleepBetweenRetries, func() (string, error) {
 		return "", HttpGetWithCustomValidationWithOptionsE(t, options, validateResponse)
 	})
 
@@ -352,7 +369,8 @@ func HTTPDoWithOptionsE(
 }
 
 // HTTPDoWithRetryContext repeatedly performs the given HTTP method on the given URL until the given status code is
-// returned or until max retries has been exceeded. The provided context is used for each HTTP request. The function
+// returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them. The function
 // compares the expected status code against the received one and fails if they don't match.
 func HTTPDoWithRetryContext(
 	t testing.TestingT, ctx context.Context, method string, url string,
@@ -373,7 +391,8 @@ func HTTPDoWithRetryContext(
 }
 
 // HTTPDoWithRetryContextE repeatedly performs the given HTTP method on the given URL until the given status code is
-// returned or until max retries has been exceeded. The provided context is used for each HTTP request. The function
+// returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them. The function
 // compares the expected status code against the received one and fails if they don't match.
 func HTTPDoWithRetryContextE(
 	t testing.TestingT, ctx context.Context, method string, url string,
@@ -433,8 +452,8 @@ func HTTPDoWithRetryWithOptionsE(
 
 	options.Body = nil
 
-	out, err := retry.DoWithRetryContextE(
-		t, context.Background(), "HTTP "+options.Method+" to URL "+options.Url, retries,
+	return doWithRetryContext(
+		t, options.Context, "HTTP "+options.Method+" to URL "+options.Url, retries,
 		sleepBetweenRetries, func() (string, error) {
 			options.Body = bytes.NewReader(data)
 
@@ -451,12 +470,11 @@ func HTTPDoWithRetryWithOptionsE(
 
 			return out, nil
 		})
-
-	return out, err
 }
 
 // HTTPDoWithValidationRetryContext repeatedly performs the given HTTP method on the given URL until the given status
 // code and body are returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPDoWithValidationRetryContext(
 	t testing.TestingT, ctx context.Context, method string, url string,
 	body []byte, headers map[string]string, expectedStatus int,
@@ -477,6 +495,7 @@ func HTTPDoWithValidationRetryContext(
 
 // HTTPDoWithValidationRetryContextE repeatedly performs the given HTTP method on the given URL until the given status
 // code and body are returned or until max retries has been exceeded. The provided context is used for each HTTP request.
+// Canceling it, or an expired deadline, stops further attempts and the wait between them.
 func HTTPDoWithValidationRetryContextE(
 	t testing.TestingT, ctx context.Context, method string, url string,
 	body []byte, headers map[string]string, expectedStatus int,
@@ -517,7 +536,7 @@ func HTTPDoWithValidationRetryWithOptionsE(
 	t testing.TestingT, options HttpDoOptions, expectedStatus int,
 	expectedBody string, retries int, sleepBetweenRetries time.Duration,
 ) error {
-	_, err := retry.DoWithRetryContextE(t, context.Background(), "HTTP "+options.Method+" to URL "+options.Url, retries,
+	_, err := doWithRetryContext(t, options.Context, "HTTP "+options.Method+" to URL "+options.Url, retries,
 		sleepBetweenRetries, func() (string, error) {
 			return "", HTTPDoWithValidationWithOptionsE(t, options, expectedStatus, expectedBody)
 		})
