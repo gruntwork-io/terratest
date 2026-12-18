@@ -93,11 +93,13 @@ func WorkspaceDeleteContextE(t testing.TestingT, ctx context.Context, options *O
 }
 
 // IsExistingWorkspace checks if a workspace with the given name exists in the terraform workspace list output.
+// Each line's last whitespace-separated field is compared with name, so both the current-workspace marker ("* ")
+// and older Terragrunt log prefixes (e.g. "10:31:38.802 STDOUT tofu: * foo") are ignored while a longer name
+// that only ends with name does not match.
 func IsExistingWorkspace(out string, name string) bool {
-	workspaces := strings.Split(out, "\n")
-
-	for _, ws := range workspaces {
-		if strings.HasSuffix(ws, name) {
+	for _, ws := range strings.Split(out, "\n") {
+		fields := strings.Fields(ws)
+		if len(fields) > 0 && fields[len(fields)-1] == name {
 			return true
 		}
 	}
