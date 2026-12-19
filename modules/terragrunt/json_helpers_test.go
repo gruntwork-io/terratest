@@ -186,6 +186,11 @@ func TestExtractJsonContentMalformedJson(t *testing.T) {
 	_, err := terragrunt.ExtractJSONContent(input)
 	require.Error(t, err)
 
+	// Valid JSON followed by an unmatched closing delimiter also returns an error.
+	input = "{\"valid\": true}\n}"
+	_, err = terragrunt.ExtractJSONContent(input)
+	require.Error(t, err, "unmatched closing brace after valid JSON must be rejected")
+
 	// Malformed JSON only: returns error
 	input = "{not valid json at all"
 	_, err = terragrunt.ExtractJSONContent(input)
