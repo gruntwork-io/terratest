@@ -1,6 +1,7 @@
 package dnshelper_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -463,4 +464,29 @@ func shutDownServers(t *testing.T, s1, s2 *dnsTestServer) {
 
 	err = s2.Server.Shutdown()
 	require.NoError(t, err)
+}
+
+func TestDNSLookupAuthoritativeWithRetryContextECanceledContext(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	dnsQuery := dnshelper.DNSQuery{Type: "A", Name: "a." + testDomain}
+
+	t.Run("DNSLookupAuthoritativeWithRetryContextE", func(t *testing.T) {
+		t.Parallel()
+
+		answers, err := dnshelper.DNSLookupAuthoritativeWithRetryContextE(t, ctx, dnsQuery, nil, 1, time.Millisecond)
+		require.ErrorIs(t, err, context.Canceled)
+		require.Nil(t, answers)
+	})
+
+	t.Run("DNSLookupAuthoritativeAllWithRetryContextE", func(t *testing.T) {
+		t.Parallel()
+
+		answers, err := dnshelper.DNSLookupAuthoritativeAllWithRetryContextE(t, ctx, dnsQuery, nil, 1, time.Millisecond)
+		require.ErrorIs(t, err, context.Canceled)
+		require.Nil(t, answers)
+	})
 }
