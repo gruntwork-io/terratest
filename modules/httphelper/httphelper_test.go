@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -182,6 +183,129 @@ func TestEmptyRequestBodyWithRetryWithOptions(t *testing.T) {
 
 	response := httphelper.HTTPDoWithRetryWithOptions(t, options, 200, 0, time.Second)
 	require.Empty(t, response)
+}
+
+// unavailableHandler is an HTTP handler that never returns the status a retry helper is waiting for.
+func unavailableHandler(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = io.WriteString(w, "nope")
+}
+
+// TestHTTPRetryHelpersStopWhenContextAlreadyDone checks that a context that is already
+// canceled or expired does not burn the retry budget.
+func TestHTTPRetryHelpersStopWhenContextAlreadyDone(t *testing.T) {
+	t.Parallel()
+
+	const (
+		retries = 1
+		sleep   = 3 * time.Second
+		budget  = time.Second
+	)
+
+	cases := []struct {
+		name string
+		ctx  func() (context.Context, context.CancelFunc)
+	}{
+		{
+			name: "canceled",
+			ctx: func() (context.Context, context.CancelFunc) {
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+
+				return ctx, cancel
+			},
+		},
+		{
+			name: "deadline",
+			ctx: func() (context.Context, context.CancelFunc) {
+				return context.WithTimeout(context.Background(), time.Nanosecond)
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := tc.ctx()
+			defer cancel()
+
+			// The deadline case needs the timeout to have elapsed before the call.
+			time.Sleep(time.Millisecond)
+
+			ts := getTestServerForFunction(unavailableHandler)
+			defer ts.Close()
+
+			var calls atomic.Int32
+
+			counting := getTestServerForFunction(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				unavailableHandler(w, r)
+			})
+			defer counting.Close()
+
+			start := time.Now()
+
+			errGet := httphelper.HTTPGetWithRetryContextE(t, ctx, counting.URL, nil, http.StatusOK, "ok", retries, sleep)
+			errCustom := httphelper.HTTPGetWithRetryWithCustomValidationContextE(
+				t, ctx, counting.URL, nil, retries, sleep,
+				func(int, string) bool { return false },
+			)
+			_, errDo := httphelper.HTTPDoWithRetryContextE(
+				t, ctx, http.MethodGet, counting.URL, nil, nil, http.StatusOK, retries, sleep, nil,
+			)
+			errValidation := httphelper.HTTPDoWithValidationRetryContextE(
+				t, ctx, http.MethodPost, ts.URL, []byte("body"), nil, http.StatusOK, "ok", retries, sleep, nil,
+			)
+
+			elapsed := time.Since(start)
+
+			require.ErrorIs(t, errGet, ctx.Err())
+			require.ErrorIs(t, errCustom, ctx.Err())
+			require.ErrorIs(t, errDo, ctx.Err())
+			require.ErrorIs(t, errValidation, ctx.Err())
+			require.Zero(t, calls.Load())
+			require.Less(t, elapsed, budget)
+		})
+	}
+}
+
+// TestHTTPRetryAbortsSleepWhenContextCanceled checks that canceling during the wait between
+// attempts returns before the remaining sleeps elapse.
+func TestHTTPRetryAbortsSleepWhenContextCanceled(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+
+	started := make(chan struct{})
+
+	ts := getTestServerForFunction(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			close(started)
+		}
+
+		unavailableHandler(w, r)
+	})
+	defer ts.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() {
+		<-started
+		time.Sleep(100 * time.Millisecond)
+		cancel()
+	}()
+
+	start := time.Now()
+	_, err := httphelper.HTTPDoWithRetryContextE(
+		t, ctx, http.MethodGet, ts.URL, nil, nil, http.StatusOK, 1, 3*time.Second, nil,
+	)
+	elapsed := time.Since(start)
+
+	require.ErrorIs(t, err, context.Canceled)
+	require.Equal(t, int32(1), calls.Load())
+	require.Less(t, elapsed, 1500*time.Millisecond)
 }
 
 func bodyCopyHandler(w http.ResponseWriter, r *http.Request) {
