@@ -41,6 +41,10 @@ var newLogLinePattern = regexp.MustCompile(`^\d{2}:\d{2}:\d{2}\.\d{3}\s+(INFO|WA
 // tgMetadataPattern matches terragrunt metadata lines like "Group 1" or "- Unit ./foo"
 var tgMetadataPattern = regexp.MustCompile(`^(Group \d+|- Unit )`)
 
+// tgUnitTreePattern matches unit tree lines printed by Terragrunt 1.2+
+// (".", "├── bar", "│   ╰── nested", "╰── foo").
+var tgUnitTreePattern = regexp.MustCompile(`^(\.$|[├└╰│])`)
+
 // IsLogLine checks if a line is a terragrunt log line.
 func IsLogLine(line string) bool {
 	// Old format: time=... level=... msg=...
@@ -61,7 +65,7 @@ func ExtractJSONContent(rawOutput string) (string, error) {
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || IsLogLine(trimmed) || IsMetadataLine(trimmed) {
+		if trimmed == "" || IsLogLine(trimmed) || IsMetadataLine(trimmed) || tgUnitTreePattern.MatchString(trimmed) {
 			continue
 		}
 
