@@ -2,6 +2,7 @@ package terragrunt
 
 import (
 	"encoding/json"
+	"io"
 	"regexp"
 	"strings"
 )
@@ -77,9 +78,13 @@ func ExtractJSONContent(rawOutput string) (string, error) {
 
 	var results []string
 
-	for dec.More() {
+	for {
 		var raw json.RawMessage
-		if err := dec.Decode(&raw); err != nil {
+		err := dec.Decode(&raw)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
 			return "", err
 		}
 
