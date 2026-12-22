@@ -38,13 +38,9 @@ func TestIsMetadataLine(t *testing.T) {
 	assert.True(t, terragrunt.IsMetadataLine("Group 42"))
 	assert.True(t, terragrunt.IsMetadataLine("- Unit ./foo"))
 	assert.True(t, terragrunt.IsMetadataLine("- Unit ./.terragrunt-stack/mother"))
-	assert.True(t, terragrunt.IsMetadataLine("."))
-	assert.True(t, terragrunt.IsMetadataLine("├── bar"))
-	assert.True(t, terragrunt.IsMetadataLine("╰── foo"))
-	assert.True(t, terragrunt.IsMetadataLine("└── foo"))
-	assert.True(t, terragrunt.IsMetadataLine("│   ╰── nested"))
 
 	// Not metadata lines
+	assert.False(t, terragrunt.IsMetadataLine("."))
 	assert.False(t, terragrunt.IsMetadataLine("./foo"))
 	assert.False(t, terragrunt.IsMetadataLine(`{"key": "value"}`))
 	assert.False(t, terragrunt.IsMetadataLine("mother = { output = \"./test.txt\" }"))
@@ -64,10 +60,6 @@ func TestRemoveLogLines(t *testing.T) {
 
 	// Removes metadata lines (Group, Unit)
 	result = terragrunt.RemoveLogLines("Group 1\n- Unit ./foo\n{\"key\": \"value\"}")
-	assert.JSONEq(t, `{"key": "value"}`, result)
-
-	// Removes Terragrunt 1.2+ unit tree metadata lines
-	result = terragrunt.RemoveLogLines("20:41:53.564 INFO   The following units will be run:\n.\n├── bar\n╰── foo\n{\"key\": \"value\"}")
 	assert.JSONEq(t, `{"key": "value"}`, result)
 
 	// Preserves JSON with msg= in value
@@ -100,7 +92,8 @@ func TestExtractJsonContent(t *testing.T) {
 	assert.Contains(t, result, `"inner": true`)
 
 	// Extracts JSON with Terragrunt 1.2+ unit tree metadata
-	input = "20:41:53.564 INFO   The following units will be run:\n.\n├── bar\n│   ╰── nested\n╰── foo\n{\"a\": 1}\n{\"b\": 2}"
+	input = "20:41:53.564 INFO   The following units will be run:\n" +
+		".\n├── bar\n│   ╰── nested\n╰── foo\n{\"a\": 1}\n{\"b\": 2}"
 	result, err = terragrunt.ExtractJSONContent(input)
 	require.NoError(t, err)
 	assert.Contains(t, result, `"a": 1`)
@@ -178,6 +171,11 @@ func TestCleanTerragruntOutputEdgeCases(t *testing.T) {
 	input = "20:41:53.564 INFO   Running\nline1\nline2"
 	result = terragrunt.CleanTerragruntOutput(input)
 	assert.Equal(t, "line1\nline2", result)
+
+	// Standalone period and tree-like lines are preserved in non-JSON output
+	input = "line1\n.\nline2"
+	result = terragrunt.CleanTerragruntOutput(input)
+	assert.Equal(t, "line1\n.\nline2", result)
 
 	// Mismatched quotes: opening quote without closing quote should be left as-is
 	input = "20:41:53.564 INFO   Running\n\"no-closing-quote"
