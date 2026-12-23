@@ -35,6 +35,11 @@ func TestFormatBackendConfigAsArgs(t *testing.T) {
 			input:  map[string]any{"region": "us-east-1", "bucket": "state"},
 			expect: []string{"-backend-config=bucket=state", "-backend-config=region=us-east-1"},
 		},
+		{
+			name:   "nested string with quotes",
+			input:  map[string]any{"assume_role": map[string]string{"policy": `{"a":"b"}`}},
+			expect: []string{`-backend-config=assume_role={"policy" = "{\"a\":\"b\"}"}`},
+		},
 	}
 
 	for _, tt := range tests {
@@ -94,6 +99,12 @@ func TestToHclString(t *testing.T) {
 		{"list of ints", []int{1, 2, 3}, "[1, 2, 3]"},
 		{"map", map[string]string{"key": "value"}, `{"key" = "value"}`},
 		{"nested list", []any{[]int{1, 2}}, "[[1, 2]]"},
+		{"top-level string is not escaped", `{"a":"b"}`, `{"a":"b"}`},
+		{"quotes in list", []string{`{"a":"b"}`}, `["{\"a\":\"b\"}"]`},
+		{"backslash in list", []string{`C:\temp`}, `["C:\\temp"]`},
+		{"control characters in list", []string{"a\nb\rc\td"}, `["a\nb\rc\td"]`},
+		{"template sequences in list", []string{"${a} %{b} $5 100%"}, `["$${a} %%{b} $5 100%"]`},
+		{"quotes in map", map[string]string{`"k"`: `"v"`}, `{"\"k\"" = "\"v\""}`},
 	}
 
 	for _, tt := range tests {

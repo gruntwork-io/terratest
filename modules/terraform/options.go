@@ -58,6 +58,7 @@ type Options struct {
 	// map[string]any{
 	//     "foo": map[string]any{"bar": nil},
 	// }
+	// Strings in lists and maps/objects are escaped for HCL, so pass them exactly as Terraform should receive them.
 	Vars map[string]any
 
 	RetryableTerraformErrors map[string]string // If Terraform apply fails with one of these (transient) errors, retry. The keys are a regexp to match against the error and the message is what to display to a user if that error is matched.

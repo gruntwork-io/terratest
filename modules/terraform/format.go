@@ -241,7 +241,7 @@ func mapToHclString(m map[string]any) string {
 	keyValuePairs := make([]string, 0, len(m))
 
 	for key, value := range m {
-		keyValuePair := fmt.Sprintf(`"%s" = %s`, key, toHclString(value, true))
+		keyValuePair := fmt.Sprintf("%s = %s", quoteHclString(key), toHclString(value, true))
 		keyValuePairs = append(keyValuePairs, keyValuePair)
 	}
 
@@ -262,7 +262,7 @@ func primitiveToHclString(value any, isNested bool) string {
 	case string:
 		// If string is nested in a larger data structure (e.g. list of string, map of string), ensure value is quoted
 		if isNested {
-			return fmt.Sprintf("\"%v\"", v)
+			return quoteHclString(v)
 		}
 
 		return v
@@ -270,4 +270,21 @@ func primitiveToHclString(value any, isNested bool) string {
 	default:
 		return fmt.Sprintf("%v", v)
 	}
+}
+
+// hclStringEscaper escapes the characters that have a special meaning inside a quoted HCL string, including the
+// sequences that start an interpolation or a directive.
+var hclStringEscaper = strings.NewReplacer(
+	`\`, `\\`,
+	`"`, `\"`,
+	"\n", `\n`,
+	"\r", `\r`,
+	"\t", `\t`,
+	"${", "$${",
+	"%{", "%%{",
+)
+
+// Convert a string to a quoted HCL string that evaluates to exactly the given string.
+func quoteHclString(s string) string {
+	return `"` + hclStringEscaper.Replace(s) + `"`
 }
