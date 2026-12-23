@@ -220,8 +220,12 @@ func readData(t testing.TestingT, log *logger.Logger, reader *bufio.Reader, writ
 }
 
 // GetExitCodeForRunCommandError tries to read the exit code for the error object returned from running a shell command. This is a bit tricky to do
-// in a way that works across platforms.
+// in a way that works across platforms. If the command has no exit code, for example because it could not be started, this returns 1 and the error.
 func GetExitCodeForRunCommandError(err error) (int, error) {
+	if err == nil {
+		return 0, nil
+	}
+
 	var errWithOutput *ErrWithCmdOutput
 	if errors.As(err, &errWithOutput) {
 		err = errWithOutput.Underlying
@@ -238,7 +242,7 @@ func GetExitCodeForRunCommandError(err error) (int, error) {
 		return 1, errors.New("could not determine exit code")
 	}
 
-	return 0, nil
+	return 1, err
 }
 
 func formatEnvVars(command *Command) []string {
