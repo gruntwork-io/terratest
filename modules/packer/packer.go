@@ -335,6 +335,7 @@ type packerManifestBuildFile struct {
 }
 
 // GetArtifactIDFromManifestBuildNameContextE returns the artifact id from a build name contained in the manifest file.
+// If the manifest holds several runs of that build, the artifact id of the most recent one is returned.
 // See https://developer.hashicorp.com/packer/docs/post-processors/manifest for more info.
 // The ctx parameter is accepted for API consistency with other Context functions.
 func GetArtifactIDFromManifestBuildNameContextE(t testing.TestingT, ctx context.Context, manifestPath string, buildName string) (string, error) {
@@ -349,16 +350,25 @@ func GetArtifactIDFromManifestBuildNameContextE(t testing.TestingT, ctx context.
 		return "", fmt.Errorf("unmarshalling manifest file: %w", err)
 	}
 
-	for _, build := range manifest.Builds {
-		if build.Name == buildName {
-			return build.ArtifactID, nil
+	var latest *packerManifestBuild
+
+	// Packer appends the builds of each run, so a match from a different run is a newer one.
+	for i := range manifest.Builds {
+		build := &manifest.Builds[i]
+		if build.Name == buildName && (latest == nil || build.PackerRunUUID != latest.PackerRunUUID) {
+			latest = build
 		}
 	}
 
-	return "", &BuildNameNotFoundError{BuildName: buildName, ManifestPath: manifestPath}
+	if latest == nil {
+		return "", &BuildNameNotFoundError{BuildName: buildName, ManifestPath: manifestPath}
+	}
+
+	return latest.ArtifactID, nil
 }
 
 // GetArtifactIDFromManifestBuildNameContext returns the artifact id from a build name contained in the manifest file.
+// If the manifest holds several runs of that build, the artifact id of the most recent one is returned.
 // See https://developer.hashicorp.com/packer/docs/post-processors/manifest for more info.
 // This function will fail the test if there is an error.
 // The ctx parameter is accepted for API consistency with other Context functions.
