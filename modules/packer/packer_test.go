@@ -257,3 +257,47 @@ func TestGetArtifactIDFromManifestBuildNameE(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestGetArtifactIDFromManifestBuildNameUsesLatestRun(t *testing.T) {
+	t.Parallel()
+
+	// Unless it runs with -force, packer appends the builds of each run to the existing manifest.
+	manifest := `
+{
+  "builds": [
+    {"name": "ubuntu", "artifact_id": "us-east-1:ami-old", "packer_run_uuid": "run-1"},
+    {"name": "debian", "artifact_id": "us-east-1:ami-debian", "packer_run_uuid": "run-1"},
+    {"name": "ubuntu", "artifact_id": "us-east-1:ami-new", "packer_run_uuid": "run-2"},
+    {"name": "ubuntu", "artifact_id": "ubuntu-gcp", "packer_run_uuid": "run-2"}
+  ],
+  "last_run_uuid": "run-2"
+}
+`
+	manifestPath := filepath.Join(t.TempDir(), "manifest.json")
+	err := os.WriteFile(manifestPath, []byte(manifest), 0600)
+	require.NoError(t, err)
+
+	testCases := []struct {
+		name      string
+		buildName string
+		expected  string
+	}{
+		{name: "built in several runs", buildName: "ubuntu", expected: "us-east-1:ami-new"},
+		{name: "not built in the last run", buildName: "debian", expected: "us-east-1:ami-debian"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			artifactID, err := packer.GetArtifactIDFromManifestBuildNameContextE(
+				t,
+				t.Context(),
+				manifestPath,
+				tc.buildName,
+			)
+			require.NoError(t, err)
+			assert.Equal(t, tc.expected, artifactID)
+		})
+	}
+}
