@@ -2,10 +2,15 @@ package terraform_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gruntwork-io/terratest/modules/terraform/v2"
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/zclconf/go-cty/cty"
 )
 
 func TestFormatTerraformPlanFileAsArgs(t *testing.T) {
@@ -56,6 +61,62 @@ func TestFormatTerraformVarsAsArgs(t *testing.T) {
 			return terraform.FormatTerraformVarsAsArgs(testCase.vars)
 		})
 	}
+}
+
+// Terraform parses the value of a list or map variable as an HCL expression, so parse it the same way here and check
+// that the strings come back unchanged.
+func TestFormatTerraformVarsAsArgsNestedStrings(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name  string
+		value string
+	}{
+		{name: "plain", value: "bar"},
+		{name: "json", value: `{"a":"b"}`},
+		{name: "windows path", value: `C:\temp\new`},
+		{name: "trailing backslash", value: `C:\`},
+		{name: "already escaped quotes", value: `\"x\"`},
+		{name: "newlines", value: "a\nb\r\n"},
+		{name: "tab", value: "a\tb"},
+		{name: "interpolation", value: "arn:aws:s3:::bucket/${aws:username}"},
+		{name: "already escaped interpolation", value: "$${aws:username}"},
+		{name: "directive", value: "%{ if true }"},
+		{name: "dollar and percent signs", value: "$5 100% $$"},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			list := parseHclVar(t, []string{testCase.value})
+			assert.Equal(t, testCase.value, list.Index(cty.NumberIntVal(0)).AsString())
+
+			// Use the string as the key too, because map keys are quoted as well.
+			object := parseHclVar(t, map[string]string{testCase.value: testCase.value})
+			require.Contains(t, object.AsValueMap(), testCase.value)
+			assert.Equal(t, testCase.value, object.AsValueMap()[testCase.value].AsString())
+		})
+	}
+}
+
+// parseHclVar formats the given value as a -var argument and evaluates the HCL expression in it.
+func parseHclVar(t *testing.T, value any) cty.Value {
+	t.Helper()
+
+	args := terraform.FormatTerraformVarsAsArgs(map[string]any{"foo": value})
+	require.Len(t, args, 2)
+
+	src, found := strings.CutPrefix(args[1], "foo=")
+	require.True(t, found)
+
+	expr, diags := hclsyntax.ParseExpression([]byte(src), "foo", hcl.InitialPos)
+	require.False(t, diags.HasErrors(), "failed to parse %s: %s", src, diags)
+
+	parsed, diags := expr.Value(nil)
+	require.False(t, diags.HasErrors(), "failed to evaluate %s: %s", src, diags)
+
+	return parsed
 }
 
 // Some of our tests execute code that loops over a map to produce output. The problem is that the order of map
