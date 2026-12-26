@@ -114,6 +114,31 @@ func TestInspectWithNamedVolume(t *testing.T) {
 	require.Equal(t, "/foo/bar", c.Binds[0].Destination)
 }
 
+func TestTransformContainerVolumes(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name        string
+		bind        string
+		source      string
+		destination string
+	}{
+		{"host volume", "/tmp:/foo/bar", "/tmp", "/foo/bar"},
+		{"named volume", "foobar:/foo/bar", "foobar", "/foo/bar"},
+		{"host volume with option", "/tmp:/foo/bar:ro", "/tmp", "/foo/bar"},
+		{"named volume with options", "foobar:/foo/bar:rw,nocopy", "foobar", "/foo/bar"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			expected := []docker.VolumeBind{{Source: tc.source, Destination: tc.destination}}
+			require.Equal(t, expected, docker.TransformContainerVolumes([]string{tc.bind}))
+		})
+	}
+}
+
 func TestInspectWithInvalidContainerID(t *testing.T) {
 	t.Parallel()
 
