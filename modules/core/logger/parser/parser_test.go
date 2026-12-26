@@ -234,6 +234,16 @@ func TestIsStatusLine(t *testing.T) {
 			out:  true,
 		},
 		{
+			name: "WhenNameIsLogged",
+			in:   "    parser_test.go:42: === NAME  TestGetTestNameFromStatusLine",
+			out:  false,
+		},
+		{
+			name: "WhenRunFollowsOutputWithoutNewline",
+			in:   "some output=== RUN   TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
 			name: "NonStatusLine",
 			in:   "--- FAIL: TestIsStatusLine",
 			out:  false,
