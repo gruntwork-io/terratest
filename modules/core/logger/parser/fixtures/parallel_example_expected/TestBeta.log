@@ -1,0 +1,9 @@
+=== RUN   TestBeta
+=== PAUSE TestBeta
+=== CONT  TestBeta
+    a_test.go:19: beta step 0
+    a_test.go:19: beta step 1
+=== NAME  TestBeta
+    a_test.go:19: beta step 2
+    a_test.go:22: beta failed
+--- FAIL: TestBeta (0.12s)

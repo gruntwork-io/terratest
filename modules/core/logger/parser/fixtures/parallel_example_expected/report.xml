@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+	<testsuite tests="2" failures="1" time="0.392" name="par">
+		<properties>
+			<property name="go.version" value="go1.21.1"></property>
+		</properties>
+		<testcase classname="par" name="TestAlpha" time="0.120"></testcase>
+		<testcase classname="par" name="TestBeta" time="0.120">
+			<failure message="Failed" type="">    a_test.go:19: beta step 0&#xA;    a_test.go:19: beta step 1&#xA;=== NAME  TestAlpha&#xA;    a_test.go:11: alpha step 1&#xA;    a_test.go:11: alpha step 2&#xA;=== NAME  TestBeta&#xA;    a_test.go:19: beta step 2&#xA;    a_test.go:22: beta failed</failure>
+		</testcase>
+	</testsuite>
+</testsuites>
