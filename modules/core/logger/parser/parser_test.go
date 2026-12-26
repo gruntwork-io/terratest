@@ -176,6 +176,11 @@ func TestGetTestNameFromStatusLine(t *testing.T) {
 			in:   "=== CONT  TestGetTestNameFromStatusLine",
 			out:  "TestGetTestNameFromStatusLine",
 		},
+		{
+			name: "WhenName",
+			in:   "=== NAME  TestGetTestNameFromStatusLine",
+			out:  "TestGetTestNameFromStatusLine",
+		},
 	}
 
 	for _, testCase := range testCases {
@@ -221,6 +226,11 @@ func TestIsStatusLine(t *testing.T) {
 		{
 			name: "WhenCont",
 			in:   "=== CONT  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenName",
+			in:   "=== NAME  TestGetTestNameFromStatusLine",
 			out:  true,
 		},
 		{
