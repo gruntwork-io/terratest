@@ -41,6 +41,41 @@ func TestGetResourceCountENoColor(t *testing.T) { //nolint:tparallel // subtests
 	runTestGetResourceCountE(t, true)
 }
 
+func TestGetResourceCountEOutputFormats(t *testing.T) {
+	t.Parallel()
+
+	expected := &terraform.ResourceCount{Add: 1, Change: 2, Destroy: 3}
+
+	testCases := []struct {
+		name   string
+		output string
+	}{
+		{name: "Plan", output: "\nPlan: 1 to add, 2 to change, 3 to destroy.\n"},
+		{name: "PlanColor", output: "\n\033[1mPlan:\033[0m 1 to add, 2 to change, 3 to destroy.\n\033[0m"},
+		// Terraform 1.14 and later reset the color again before the counts
+		{name: "PlanColorTwoResets", output: "\n\033[1mPlan:\033[0m \033[0m1 to add, 2 to change, 3 to destroy.\n"},
+		{name: "PlanActions", output: "\nPlan: 1 to add, 2 to change, 3 to destroy. Actions: 4 to invoke.\n"},
+		{name: "PlanImport", output: "\nPlan: 4 to import, 1 to add, 2 to change, 3 to destroy.\n"},
+		{name: "PlanImportColor", output: "\n\033[1mPlan:\033[0m 4 to import, 1 to add, 2 to change, 3 to destroy.\n\033[0m"},
+		{name: "PlanImportColorTwoResets", output: "\n\033[1mPlan:\033[0m \033[0m4 to import, 1 to add, 2 to change, 3 to destroy.\n"},
+		{name: "PlanForget", output: "\nPlan: 1 to add, 2 to change, 3 to destroy, 4 to forget.\n"},
+		{name: "Apply", output: "\nApply complete! Resources: 1 added, 2 changed, 3 destroyed.\n"},
+		{name: "ApplyImport", output: "\nApply complete! Resources: 4 imported, 1 added, 2 changed, 3 destroyed.\n"},
+		{name: "ApplyForget", output: "\nApply complete! Resources: 1 added, 2 changed, 3 destroyed, 4 forgotten.\n"},
+		{name: "ApplyImportForget", output: "\nApply complete! Resources: 4 imported, 1 added, 2 changed, 3 destroyed, 5 forgotten.\n"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			cnt, err := terraform.GetResourceCountE(t, tc.output)
+			require.NoError(t, err)
+			assert.Equal(t, expected, cnt)
+		})
+	}
+}
+
 func runTestGetResourceCountE(t *testing.T, noColor bool) { //nolint:tparallel // subtests share mutable terraform options
 	t.Helper()
 	testCases := []struct {
