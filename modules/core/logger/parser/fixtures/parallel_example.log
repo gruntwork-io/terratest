@@ -1,0 +1,20 @@
+=== RUN   TestAlpha
+=== PAUSE TestAlpha
+=== RUN   TestBeta
+=== PAUSE TestBeta
+=== CONT  TestAlpha
+    a_test.go:11: alpha step 0
+=== CONT  TestBeta
+    a_test.go:19: beta step 0
+    a_test.go:19: beta step 1
+=== NAME  TestAlpha
+    a_test.go:11: alpha step 1
+    a_test.go:11: alpha step 2
+=== NAME  TestBeta
+    a_test.go:19: beta step 2
+    a_test.go:22: beta failed
+--- PASS: TestAlpha (0.12s)
+--- FAIL: TestBeta (0.12s)
+FAIL
+FAIL	par	0.392s
+FAIL

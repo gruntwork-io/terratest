@@ -1,0 +1,5 @@
+--- PASS: TestAlpha (0.12s)
+--- FAIL: TestBeta (0.12s)
+FAIL
+FAIL	par	0.392s
+FAIL

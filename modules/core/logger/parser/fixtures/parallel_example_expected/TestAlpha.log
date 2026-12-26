@@ -1,0 +1,8 @@
+=== RUN   TestAlpha
+=== PAUSE TestAlpha
+=== CONT  TestAlpha
+    a_test.go:11: alpha step 0
+=== NAME  TestAlpha
+    a_test.go:11: alpha step 1
+    a_test.go:11: alpha step 2
+--- PASS: TestAlpha (0.12s)
