@@ -18,9 +18,9 @@ type ResourceCount struct {
 
 // Regular expressions for terraform commands stdout pattern matching.
 const (
-	applyRegexp             = `Apply complete! Resources: (\d+) added, (\d+) changed, (\d+) destroyed\.`
+	applyRegexp             = `Apply complete! Resources: (?:\d+ imported, )?(\d+) added, (\d+) changed, (\d+) destroyed(?:, \d+ forgotten)?\.`
 	destroyRegexp           = `Destroy complete! Resources: (\d+) destroyed\.`
-	planWithChangesRegexp   = `(\033\[1m)?Plan:(\033\[0m)? (\d+) to add, (\d+) to change, (\d+) to destroy`
+	planWithChangesRegexp   = `(\033\[1m)?Plan:(\033\[0m)? (?:\033\[0m)?(?:\d+ to import, )?(\d+) to add, (\d+) to change, (\d+) to destroy`
 	planWithNoChangesRegexp = `No changes\. (Infrastructure is up-to-date)|(Your infrastructure matches the configuration)\.`
 
 	// '.' doesn't match newline by default in go. We must instruct the regex to match it with the 's' flag.
