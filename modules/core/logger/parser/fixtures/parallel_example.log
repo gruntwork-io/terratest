@@ -3,18 +3,24 @@
 === RUN   TestBeta
 === PAUSE TestBeta
 === CONT  TestAlpha
-    a_test.go:11: alpha step 0
 === CONT  TestBeta
-    a_test.go:19: beta step 0
-    a_test.go:19: beta step 1
 === NAME  TestAlpha
-    a_test.go:11: alpha step 1
-    a_test.go:11: alpha step 2
+    a_test.go:13: alpha step 0
 === NAME  TestBeta
-    a_test.go:19: beta step 2
-    a_test.go:22: beta failed
---- PASS: TestAlpha (0.12s)
---- FAIL: TestBeta (0.12s)
+    a_test.go:24: beta step 0
+=== NAME  TestAlpha
+    a_test.go:15: alpha step 1
+    a_test.go:16: alpha logs
+        === NAME  TestBeta
+        and goes on
+=== NAME  TestBeta
+    a_test.go:26: beta step 1
+beta without newline=== NAME  TestAlpha
+    a_test.go:18: alpha step 2
+--- PASS: TestAlpha (1.20s)
+=== NAME  TestBeta
+    a_test.go:29: beta failed
+--- FAIL: TestBeta (1.50s)
 FAIL
-FAIL	par	0.392s
+FAIL	par	1.778s
 FAIL

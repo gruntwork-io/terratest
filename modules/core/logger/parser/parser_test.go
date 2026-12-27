@@ -181,6 +181,11 @@ func TestGetTestNameFromStatusLine(t *testing.T) {
 			in:   "=== NAME  TestGetTestNameFromStatusLine",
 			out:  "TestGetTestNameFromStatusLine",
 		},
+		{
+			name: "WhenNameFollowsOutputWithoutNewline",
+			in:   "some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  "TestGetTestNameFromStatusLine",
+		},
 	}
 
 	for _, testCase := range testCases {
@@ -237,6 +242,16 @@ func TestIsStatusLine(t *testing.T) {
 			name: "WhenNameIsLogged",
 			in:   "    parser_test.go:42: === NAME  TestGetTestNameFromStatusLine",
 			out:  false,
+		},
+		{
+			name: "WhenNameIsLoggedOnItsOwnLine",
+			in:   "        === NAME  TestGetTestNameFromStatusLine",
+			out:  false,
+		},
+		{
+			name: "WhenNameFollowsOutputWithoutNewline",
+			in:   "some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
 		},
 		{
 			name: "WhenRunFollowsOutputWithoutNewline",

@@ -53,8 +53,9 @@ func SpawnParsers(logger *logrus.Logger, reader io.Reader, outputDir string) {
 // RegEx for parsing test status lines. Pulled from jstemmer/go-junit-report
 var (
 	regexResult = regexp.MustCompile(`--- (PASS|FAIL|SKIP): (.+) \((\d+\.\d+)(?: ?seconds|s)\)`)
-	// NAME has to start the line, so that a test that logs such a line doesn't switch to another test.
-	regexStatus  = regexp.MustCompile(`(?:=== (?:RUN|PAUSE|CONT)|^\s*=== NAME)\s+(.+)`)
+	// NAME only counts if the line isn't indented: go test never indents it, but it does indent everything that a test
+	// logs. It can still follow other output of a test that doesn't end with a newline.
+	regexStatus  = regexp.MustCompile(`(?:=== (?:RUN|PAUSE|CONT)|^(?:\S.*)?=== NAME)\s+(.+)`)
 	regexSummary = regexp.MustCompile(`(^FAIL$)|(^(ok|FAIL)\s+([^ ]+)\s+(?:(\d+\.\d+)s|\(cached\)|(\[\w+ failed]))(?:\s+coverage:\s+(\d+\.\d+)%\sof\sstatements(?:\sin\s.+)?)?$)`)
 	regexPanic   = regexp.MustCompile(`^panic:`)
 	// regexIndentedTerratestLog matches a terratest log line emitted through t.Log: the testing framework indents it

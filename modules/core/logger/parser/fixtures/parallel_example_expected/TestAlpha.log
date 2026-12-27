@@ -1,8 +1,13 @@
 === RUN   TestAlpha
 === PAUSE TestAlpha
 === CONT  TestAlpha
-    a_test.go:11: alpha step 0
 === NAME  TestAlpha
-    a_test.go:11: alpha step 1
-    a_test.go:11: alpha step 2
---- PASS: TestAlpha (0.12s)
+    a_test.go:13: alpha step 0
+=== NAME  TestAlpha
+    a_test.go:15: alpha step 1
+    a_test.go:16: alpha logs
+        === NAME  TestBeta
+        and goes on
+beta without newline=== NAME  TestAlpha
+    a_test.go:18: alpha step 2
+--- PASS: TestAlpha (1.20s)
