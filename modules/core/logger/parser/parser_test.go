@@ -254,6 +254,11 @@ func TestIsStatusLine(t *testing.T) {
 			out:  true,
 		},
 		{
+			name: "WhenNameFollowsIndentedOutputWithoutNewline",
+			in:   "  some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
 			name: "WhenRunFollowsOutputWithoutNewline",
 			in:   "some output=== RUN   TestGetTestNameFromStatusLine",
 			out:  true,
