@@ -194,7 +194,9 @@ func DNSLookupAuthoritativeWithRetryContextE(t testing.TestingT, ctx context.Con
 			return DNSLookupAuthoritativeContextE(t, ctx, query, resolvers)
 		})
 
-	return res.(DNSAnswers), err
+	answers, _ := res.(DNSAnswers)
+
+	return answers, err
 }
 
 // DNSLookupAuthoritativeAllContext gets authoritative answers for the specified record and type.
@@ -259,7 +261,9 @@ func DNSLookupAuthoritativeAllWithRetryContextE(t testing.TestingT, ctx context.
 			return DNSLookupAuthoritativeAllContextE(t, ctx, query, resolvers)
 		})
 
-	return res.(DNSAnswers), err
+	answers, _ := res.(DNSAnswers)
+
+	return answers, err
 }
 
 // DNSLookupAuthoritativeAllWithValidationContext gets authoritative answers for the specified record and type.
