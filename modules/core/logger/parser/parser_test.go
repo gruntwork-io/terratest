@@ -259,6 +259,16 @@ func TestIsStatusLine(t *testing.T) {
 			out:  true,
 		},
 		{
+			name: "WhenNameFollowsTabIndentedOutputWithoutNewline",
+			in:   "\tsome output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenNameFollowsOnlySpacesWithoutNewline",
+			in:   "  === NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
 			name: "WhenRunFollowsOutputWithoutNewline",
 			in:   "some output=== RUN   TestGetTestNameFromStatusLine",
 			out:  true,
