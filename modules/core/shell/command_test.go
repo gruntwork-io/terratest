@@ -97,7 +97,24 @@ func TestRunCommandGetExitCodeNotStarted(t *testing.T) {
 
 	code, err := shell.GetExitCodeForRunCommandError(runErr)
 	require.ErrorIs(t, err, exec.ErrNotFound)
-	assert.NotEqual(t, 0, code)
+	assert.Equal(t, 1, code)
+}
+
+func TestRunCommandGetExitCodeKilledBySignal(t *testing.T) {
+	t.Parallel()
+
+	cmd := &shell.Command{
+		Command: "bash",
+		Args:    []string{"-c", "kill -9 $$"},
+		Logger:  logger.Discard,
+	}
+
+	_, runErr := shell.RunCommandContextAndGetOutputE(t, t.Context(), cmd)
+	require.Error(t, runErr)
+
+	code, err := shell.GetExitCodeForRunCommandError(runErr)
+	require.ErrorContains(t, err, "signal: killed")
+	assert.Equal(t, 1, code)
 }
 
 func TestGetExitCodeForNilError(t *testing.T) {
