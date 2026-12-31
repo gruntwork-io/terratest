@@ -10,6 +10,7 @@ import (
 )
 
 // ResourceCount represents counts of resources affected by terraform apply/plan/destroy command.
+// Imported and forgotten resources are not counted, so all counts are zero for a plan that only imports or forgets.
 type ResourceCount struct {
 	Add     int
 	Change  int
