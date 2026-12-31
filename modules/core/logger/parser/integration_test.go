@@ -107,3 +107,8 @@ func TestIntegrationNewGoExample(t *testing.T) {
 	t.Parallel()
 	testExample(t, "new_go_failing")
 }
+
+func TestIntegrationParallelExample(t *testing.T) {
+	t.Parallel()
+	testExample(t, "parallel")
+}

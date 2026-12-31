@@ -176,6 +176,16 @@ func TestGetTestNameFromStatusLine(t *testing.T) {
 			in:   "=== CONT  TestGetTestNameFromStatusLine",
 			out:  "TestGetTestNameFromStatusLine",
 		},
+		{
+			name: "WhenName",
+			in:   "=== NAME  TestGetTestNameFromStatusLine",
+			out:  "TestGetTestNameFromStatusLine",
+		},
+		{
+			name: "WhenNameFollowsOutputWithoutNewline",
+			in:   "some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  "TestGetTestNameFromStatusLine",
+		},
 	}
 
 	for _, testCase := range testCases {
@@ -221,6 +231,46 @@ func TestIsStatusLine(t *testing.T) {
 		{
 			name: "WhenCont",
 			in:   "=== CONT  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenName",
+			in:   "=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenNameIsLogged",
+			in:   "    parser_test.go:42: === NAME  TestGetTestNameFromStatusLine",
+			out:  false,
+		},
+		{
+			name: "WhenNameIsLoggedOnItsOwnLine",
+			in:   "        === NAME  TestGetTestNameFromStatusLine",
+			out:  false,
+		},
+		{
+			name: "WhenNameFollowsOutputWithoutNewline",
+			in:   "some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenNameFollowsIndentedOutputWithoutNewline",
+			in:   "  some output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenNameFollowsTabIndentedOutputWithoutNewline",
+			in:   "\tsome output=== NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenNameFollowsOnlySpacesWithoutNewline",
+			in:   "  === NAME  TestGetTestNameFromStatusLine",
+			out:  true,
+		},
+		{
+			name: "WhenRunFollowsOutputWithoutNewline",
+			in:   "some output=== RUN   TestGetTestNameFromStatusLine",
 			out:  true,
 		},
 		{
