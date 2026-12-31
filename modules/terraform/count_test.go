@@ -57,12 +57,18 @@ func TestGetResourceCountEOutputFormats(t *testing.T) {
 		{name: "PlanActions", output: "\nPlan: 1 to add, 2 to change, 3 to destroy. Actions: 4 to invoke.\n"},
 		{name: "PlanImport", output: "\nPlan: 4 to import, 1 to add, 2 to change, 3 to destroy.\n"},
 		{name: "PlanImportColor", output: "\n\033[1mPlan:\033[0m 4 to import, 1 to add, 2 to change, 3 to destroy.\n\033[0m"},
-		{name: "PlanImportColorTwoResets", output: "\n\033[1mPlan:\033[0m \033[0m4 to import, 1 to add, 2 to change, 3 to destroy.\n"},
+		{
+			name:   "PlanImportColorTwoResets",
+			output: "\n\033[1mPlan:\033[0m \033[0m4 to import, 1 to add, 2 to change, 3 to destroy.\n",
+		},
 		{name: "PlanForget", output: "\nPlan: 1 to add, 2 to change, 3 to destroy, 4 to forget.\n"},
 		{name: "Apply", output: "\nApply complete! Resources: 1 added, 2 changed, 3 destroyed.\n"},
 		{name: "ApplyImport", output: "\nApply complete! Resources: 4 imported, 1 added, 2 changed, 3 destroyed.\n"},
 		{name: "ApplyForget", output: "\nApply complete! Resources: 1 added, 2 changed, 3 destroyed, 4 forgotten.\n"},
-		{name: "ApplyImportForget", output: "\nApply complete! Resources: 4 imported, 1 added, 2 changed, 3 destroyed, 5 forgotten.\n"},
+		{
+			name:   "ApplyImportForget",
+			output: "\nApply complete! Resources: 4 imported, 1 added, 2 changed, 3 destroyed, 5 forgotten.\n",
+		},
 	}
 
 	for _, tc := range testCases {
