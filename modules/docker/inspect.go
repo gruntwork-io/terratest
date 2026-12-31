@@ -92,8 +92,8 @@ type HealthLog struct {
 	ExitCode uint8 `json:"ExitCode"`
 }
 
-// volumeBindParts is the expected number of colon-separated parts in a host
-// volume bind string (source:destination).
+// volumeBindParts is the minimum number of colon-separated parts in a host
+// volume bind string (source:destination[:options]).
 const volumeBindParts = 2
 
 // inspectOutput defines options that will be returned by 'docker inspect', in JSON format.
@@ -260,7 +260,7 @@ func (c *ContainerInspect) GetExposedHostPort(containerPort uint16) uint16 {
 }
 
 // transformContainerVolumes converts Docker's volume bindings from the
-// format "/foo/bar:/foo/baz" into a more testable one
+// format "/foo/bar:/foo/baz[:options]" into a more testable one
 func transformContainerVolumes(container *inspectOutput) []VolumeBind {
 	binds := container.HostConfig.Binds
 	volumes := make([]VolumeBind, 0, len(binds))
@@ -272,7 +272,7 @@ func transformContainerVolumes(container *inspectOutput) []VolumeBind {
 
 		dest = split[0]
 
-		if len(split) == volumeBindParts {
+		if len(split) >= volumeBindParts {
 			source = split[0]
 			dest = split[1]
 		}
