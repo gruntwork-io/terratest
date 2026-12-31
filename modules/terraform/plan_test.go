@@ -159,3 +159,30 @@ func TestPlanWithExitCodeWithFailure(t *testing.T) {
 	require.NoError(t, getExitCodeErr)
 	require.Equal(t, 1, exitCode)
 }
+
+func TestPlanWithExitCodeWhenTerraformDoesNotStart(t *testing.T) {
+	t.Parallel()
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	testCases := []struct {
+		name    string
+		ctx     context.Context
+		options *terraform.Options
+	}{
+		{"missing binary", context.Background(), &terraform.Options{TerraformBinary: "terraform-that-does-not-exist", TerraformDir: t.TempDir()}},
+		{"missing folder", context.Background(), &terraform.Options{TerraformBinary: "go", TerraformDir: filepath.Join(t.TempDir(), "missing")}},
+		{"canceled context", canceled, &terraform.Options{TerraformBinary: "go", TerraformDir: t.TempDir()}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			exitCode, err := terraform.PlanExitCodeContextE(t, tc.ctx, tc.options)
+			require.Error(t, err)
+			require.Equal(t, terraform.DefaultErrorExitCode, exitCode)
+		})
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -81,6 +82,47 @@ func TestRunCommandGetExitCode(t *testing.T) {
 	code, err := shell.GetExitCodeForRunCommandError(err)
 	require.NoError(t, err)
 	assert.Equal(t, 42, code)
+}
+
+func TestRunCommandGetExitCodeNotStarted(t *testing.T) {
+	t.Parallel()
+
+	cmd := &shell.Command{
+		Command: "terratest-command-that-does-not-exist",
+		Logger:  logger.Discard,
+	}
+
+	_, runErr := shell.RunCommandContextAndGetOutputE(t, t.Context(), cmd)
+	require.Error(t, runErr)
+
+	code, err := shell.GetExitCodeForRunCommandError(runErr)
+	require.ErrorIs(t, err, exec.ErrNotFound)
+	assert.Equal(t, 1, code)
+}
+
+func TestRunCommandGetExitCodeKilledBySignal(t *testing.T) {
+	t.Parallel()
+
+	cmd := &shell.Command{
+		Command: "bash",
+		Args:    []string{"-c", "kill -9 $$"},
+		Logger:  logger.Discard,
+	}
+
+	_, runErr := shell.RunCommandContextAndGetOutputE(t, t.Context(), cmd)
+	require.Error(t, runErr)
+
+	code, err := shell.GetExitCodeForRunCommandError(runErr)
+	require.ErrorContains(t, err, "signal: killed")
+	assert.Equal(t, 1, code)
+}
+
+func TestGetExitCodeForNilError(t *testing.T) {
+	t.Parallel()
+
+	code, err := shell.GetExitCodeForRunCommandError(nil)
+	require.NoError(t, err)
+	assert.Equal(t, 0, code)
 }
 
 func TestRunCommandAndGetOutputConcurrency(t *testing.T) {
