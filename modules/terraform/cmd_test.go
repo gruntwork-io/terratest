@@ -99,3 +99,16 @@ func TestTerraformCommandExitCodeOfLastAttempt(t *testing.T) {
 	require.ErrorContains(t, err, "signal: killed")
 	assert.Equal(t, terraform.DefaultErrorExitCode, code)
 }
+
+func TestTerraformCommandExitCodeWithoutAttempt(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	options := &terraform.Options{TerraformBinary: "terraform-that-does-not-run", TerraformDir: t.TempDir()}
+
+	_, _, code, err := terraform.RunTerraformCommandAndGetStdOutErrCodeContextE(t, ctx, options, "apply")
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, terraform.DefaultErrorExitCode, code)
+}

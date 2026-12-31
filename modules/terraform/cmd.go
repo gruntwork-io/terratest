@@ -132,6 +132,8 @@ func RunTerraformCommandAndGetStdOutErrCodeContextE(t testing.TestingT, ctx cont
 	cmd := generateCommand(options, args...)
 	description := fmt.Sprintf("%s %v", options.TerraformBinary, args)
 
+	exit = DefaultErrorExitCode
+
 	_, err = retry.DoWithRetryableErrorsContextE(t, ctx, description, options.RetryableTerraformErrors, options.MaxRetries, options.TimeBetweenRetries, func() (string, error) {
 		exit = DefaultErrorExitCode
 
