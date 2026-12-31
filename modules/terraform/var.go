@@ -10,7 +10,8 @@ type Var interface {
 }
 
 // VarInline returns a [Var] that passes the given name/value pair to Terraform
-// via a -var flag.
+// via a -var flag. Strings in lists and maps/objects are escaped for HCL, so
+// pass them exactly as Terraform should receive them.
 func VarInline(name string, value any) Var {
 	return varInline{name: name, value: value}
 }
