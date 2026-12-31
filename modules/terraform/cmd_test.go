@@ -2,6 +2,8 @@ package terraform_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -75,4 +77,25 @@ func TestTerraformCommand(t *testing.T) {
 			assert.Contains(t, stdout, `test = "Hello, World"`, "should capture stdout")
 		}
 	})
+}
+
+func TestTerraformCommandExitCodeOfLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	// The first attempt exits with 42, a signal ends the second one.
+	folder := t.TempDir()
+	binary := filepath.Join(folder, "fake-terraform.sh")
+	script := "#!/usr/bin/env bash\nif [ -f attempted ]; then kill -9 $$; fi\ntouch attempted\necho 'try again' >&2\nexit 42\n"
+	require.NoError(t, os.WriteFile(binary, []byte(script), 0o755))
+
+	options := &terraform.Options{
+		TerraformBinary:          binary,
+		TerraformDir:             folder,
+		RetryableTerraformErrors: map[string]string{"try again": "retry"},
+		MaxRetries:               1,
+	}
+
+	_, _, code, err := terraform.RunTerraformCommandAndGetStdOutErrCodeContextE(t, context.Background(), options, "apply")
+	require.ErrorContains(t, err, "signal: killed")
+	assert.Equal(t, terraform.DefaultErrorExitCode, code)
 }
