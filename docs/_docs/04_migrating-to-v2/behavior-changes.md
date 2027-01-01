@@ -88,13 +88,21 @@ in each stage rather than saving it.
 
 ## Large numbers in Terraform outputs keep their digits
 
-`terraform.OutputJSONContextE` and `OutputStructContextE` no longer round
-integers above 2^53 (`9007199254740993` used to come back as
-`9007199254740992`). `OutputContextE`, `OutputListContextE` and
-`OutputMapContextE` now format numbers as written instead of as a
-`float64`: a value of `1000000` is returned as `"1000000"`, where it used to
-be `"1e+06"`.
+`terraform.OutputJSONContextE` no longer rounds integers above 2^53
+(`9007199254740993` used to come back as `9007199254740992`), and
+`OutputStructContextE` does the same when the target field is an integer or
+a `json.Number`; fields typed `any` or `map[string]any` still decode numbers
+as `float64`. `OutputContextE`, `OutputListContextE` and `OutputMapContextE`
+now format integers as written instead of as a `float64`: a value of
+`1000000` is returned as `"1000000"`, where it used to be `"1e+06"`.
+Decimals are unchanged in those three.
+
+`OutputJSONContextE` returns the numbers as Terraform printed them, so a
+computed decimal such as `1/3` now comes back with every digit Terraform
+emits instead of a shortened `float64`.
 
 **What to do.** If a test compared against the old scientific notation,
-compare against the plain number. Tests that already expected `"1000000"`
-are unaffected. The same applies to `terragrunt.CleanTerragruntJSON`.
+compare against the plain number, and if it compared the JSON text of a
+computed decimal, compare against the full literal. Tests that already
+expected `"1000000"` are unaffected. The same applies to
+`terragrunt.CleanTerragruntJSON`.

@@ -38,6 +38,9 @@ func TestCleanJSONNormalizesFormatting(t *testing.T) {
 	assert.Equal(t, "{\n  \"a\": \"x\",\n  \"b\": [\n    1,\n    2.5\n  ]\n}", out)
 }
 
+// thirdLiteral is what `terraform output -json` prints for `value = 1/3`.
+const thirdLiteral = "0.3333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333335"
+
 func TestOutputStringFormattingKeepsLargeNumbers(t *testing.T) {
 	t.Parallel()
 
@@ -45,24 +48,36 @@ func TestOutputStringFormattingKeepsLargeNumbers(t *testing.T) {
 	// formatted with %v, which turns a float64 into 1e+06 or 9.007199254740992e+15.
 	var scalar any
 
-	require.NoError(t, unmarshalUseNumber(`1000000`, &scalar))
+	require.NoError(t, unmarshalOutputValue(`1000000`, &scalar))
 	assert.Equal(t, "1000000", fmt.Sprintf("%v", scalar))
 
-	require.NoError(t, unmarshalUseNumber(`9007199254740993`, &scalar))
+	require.NoError(t, unmarshalOutputValue(`9007199254740993`, &scalar))
 	assert.Equal(t, "9007199254740993", fmt.Sprintf("%v", scalar))
+
+	// `terraform output -json` of `1/3` prints every digit; the string helpers keep returning the float64 form.
+	require.NoError(t, unmarshalOutputValue(thirdLiteral, &scalar))
+	assert.Equal(t, "0.3333333333333333", fmt.Sprintf("%v", scalar))
 
 	var list any
 
-	require.NoError(t, unmarshalUseNumber(`[1000000, 9007199254740993, 1.5, "a"]`, &list))
+	require.NoError(t, unmarshalOutputValue(`[1000000, 9007199254740993, 1.5, "a", `+thirdLiteral+`]`, &list))
 
 	items, err := parseListOutputTerraform(list.([]any))
 	require.NoError(t, err)
-	assert.Equal(t, []string{"1000000", "9007199254740993", "1.5", "a"}, items)
+	assert.Equal(t, []string{"1000000", "9007199254740993", "1.5", "a", "0.3333333333333333"}, items)
 
 	m := map[string]any{}
 
-	require.NoError(t, unmarshalUseNumber(`{"a":1000000,"b":9007199254740993,"c":true}`, &m))
-	assert.Equal(t, map[string]string{"a": "1000000", "b": "9007199254740993", "c": "true"}, stringifyOutputMap(m))
+	require.NoError(t, unmarshalOutputValue(`{"a":1000000,"b":9007199254740993,"c":true,"d":`+thirdLiteral+`}`, &m))
+	assert.Equal(t, map[string]string{"a": "1000000", "b": "9007199254740993", "c": "true", "d": "0.3333333333333333"}, stringifyOutputMap(m))
+}
+
+func TestCleanJSONKeepsDecimalLiteral(t *testing.T) {
+	t.Parallel()
+
+	out, err := cleanJSON(`{"a":` + thirdLiteral + `}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, thirdLiteral)
 }
 
 func TestUnmarshalUseNumberRejectsTrailingData(t *testing.T) {
