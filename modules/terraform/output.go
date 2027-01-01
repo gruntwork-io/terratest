@@ -42,7 +42,10 @@ func OutputContext(t testing.TestingT, ctx context.Context, options *Options, ke
 func OutputContextE(t testing.TestingT, ctx context.Context, options *Options, key string) (string, error) {
 	var val any
 
-	err := OutputStructContextE(t, ctx, options, key, &val)
+	out, err := OutputJSONContextE(t, ctx, options, key)
+	if err == nil {
+		err = unmarshalUseNumber(out, &val)
+	}
 
 	return fmt.Sprintf("%v", val), err
 }
@@ -229,7 +232,7 @@ func OutputListContextE(t testing.TestingT, ctx context.Context, options *Option
 
 	var output any
 
-	if err := json.Unmarshal([]byte(out), &output); err != nil {
+	if err := unmarshalUseNumber(out, &output); err != nil {
 		return nil, err
 	}
 
@@ -272,17 +275,21 @@ func OutputMapContextE(t testing.TestingT, ctx context.Context, options *Options
 
 	outputMap := map[string]any{}
 
-	if err := json.Unmarshal([]byte(out), &outputMap); err != nil {
+	if err := unmarshalUseNumber(out, &outputMap); err != nil {
 		return nil, err
 	}
 
-	resultMap := make(map[string]string)
+	return stringifyOutputMap(outputMap), nil
+}
+
+func stringifyOutputMap(outputMap map[string]any) map[string]string {
+	resultMap := make(map[string]string, len(outputMap))
 
 	for k, v := range outputMap {
 		resultMap[k] = fmt.Sprintf("%v", v)
 	}
 
-	return resultMap, nil
+	return resultMap
 }
 
 // OutputForKeysContext calls terraform output for the given key list and returns values as a map.
@@ -403,6 +410,23 @@ func OutputAllContextE(t testing.TestingT, ctx context.Context, options *Options
 }
 
 // cleanJSON removes ANSI characters from the JSON and normalizes formatting.
+// unmarshalUseNumber is json.Unmarshal, except that numbers decoded into an any are json.Number, so formatting
+// them with %v keeps the literal (1000000, 9007199254740993) instead of a rounded float64 (1e+06).
+func unmarshalUseNumber(data string, v any) error {
+	decoder := json.NewDecoder(strings.NewReader(data))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(v); err != nil {
+		return err
+	}
+
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected data after top-level JSON value")
+	}
+
+	return nil
+}
+
 func cleanJSON(input string) (string, error) {
 
 	cleaned := ansiLineRegex.ReplaceAllString(input, "")
