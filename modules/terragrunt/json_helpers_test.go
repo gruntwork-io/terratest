@@ -40,6 +40,8 @@ func TestIsMetadataLine(t *testing.T) {
 	assert.True(t, terragrunt.IsMetadataLine("- Unit ./.terragrunt-stack/mother"))
 
 	// Not metadata lines
+	assert.False(t, terragrunt.IsMetadataLine("."))
+	assert.False(t, terragrunt.IsMetadataLine("./foo"))
 	assert.False(t, terragrunt.IsMetadataLine(`{"key": "value"}`))
 	assert.False(t, terragrunt.IsMetadataLine("mother = { output = \"./test.txt\" }"))
 	assert.False(t, terragrunt.IsMetadataLine("20:41:53.564 INFO   Running"))
@@ -88,6 +90,14 @@ func TestExtractJsonContent(t *testing.T) {
 	result, err = terragrunt.ExtractJSONContent(input)
 	require.NoError(t, err)
 	assert.Contains(t, result, `"inner": true`)
+
+	// Extracts JSON with Terragrunt 1.2+ unit tree metadata
+	input = "20:41:53.564 INFO   The following units will be run:\n" +
+		".\n├── bar\n│   ╰── nested\n╰── foo\n{\"a\": 1}\n{\"b\": 2}"
+	result, err = terragrunt.ExtractJSONContent(input)
+	require.NoError(t, err)
+	assert.Contains(t, result, `"a": 1`)
+	assert.Contains(t, result, `"b": 2`)
 
 	// Empty when only logs/metadata
 	input = "20:41:53.564 INFO   Running\nGroup 1\n- Unit ./foo"
@@ -161,6 +171,11 @@ func TestCleanTerragruntOutputEdgeCases(t *testing.T) {
 	input = "20:41:53.564 INFO   Running\nline1\nline2"
 	result = terragrunt.CleanTerragruntOutput(input)
 	assert.Equal(t, "line1\nline2", result)
+
+	// Standalone period and tree-like lines are preserved in non-JSON output
+	input = "line1\n.\nline2"
+	result = terragrunt.CleanTerragruntOutput(input)
+	assert.Equal(t, "line1\n.\nline2", result)
 
 	// Mismatched quotes: opening quote without closing quote should be left as-is
 	input = "20:41:53.564 INFO   Running\n\"no-closing-quote"
