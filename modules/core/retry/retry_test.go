@@ -315,3 +315,42 @@ type ErrorCounter int
 func (count ErrorCounter) Error() string {
 	return strconv.Itoa(int(count))
 }
+
+func TestDoWithRetryContextEDoesNotWaitAfterLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	// The timeout is shorter than the total wait only if the function sleeps after the last attempt.
+	for maxRetries, timeout := range map[int]time.Duration{0: 200 * time.Millisecond, 2: time.Second} {
+		t.Run(strconv.Itoa(maxRetries), func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
+
+			calls := 0
+			_, err := retry.DoWithRetryContextE(t, ctx, "exhausted", maxRetries, 400*time.Millisecond, func() (string, error) {
+				calls++
+				return "", errors.New("transient")
+			})
+
+			var exceeded retry.MaxRetriesExceeded
+			require.ErrorAs(t, err, &exceeded)
+			assert.Equal(t, maxRetries+1, calls)
+		})
+	}
+}
+
+func TestDoWithRetryContextEDoesNotWaitContextExpiresDuringLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err := retry.DoWithRetryContextE(t, ctx, "expires", 0, time.Second, func() (string, error) {
+		<-ctx.Done()
+
+		return "", errors.New("transient")
+	})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
