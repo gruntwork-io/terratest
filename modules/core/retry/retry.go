@@ -119,6 +119,10 @@ func DoWithRetryInterfaceContextE(t testing.TestingT, ctx context.Context, actio
 			return output, err
 		}
 
+		if i == maxRetries {
+			break
+		}
+
 		logger.Default.Logf(t, "%s returned an error: %s. Sleeping for %s and will try again.", actionDescription, err.Error(), sleepBetweenRetries)
 
 		select {

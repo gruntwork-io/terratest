@@ -315,3 +315,26 @@ type ErrorCounter int
 func (count ErrorCounter) Error() string {
 	return strconv.Itoa(int(count))
 }
+
+func TestDoWithRetryContextEDoesNotWaitAfterLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	for _, maxRetries := range []int{0, 2} {
+		t.Run(strconv.Itoa(maxRetries), func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+
+			calls := 0
+			_, err := retry.DoWithRetryContextE(t, ctx, "exhausted", maxRetries, 400*time.Millisecond, func() (string, error) {
+				calls++
+				return "", errors.New("transient")
+			})
+
+			var exceeded retry.MaxRetriesExceeded
+			require.ErrorAs(t, err, &exceeded)
+			assert.Equal(t, maxRetries+1, calls)
+		})
+	}
+}
