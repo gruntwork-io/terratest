@@ -212,3 +212,18 @@ func TestExtractJsonContentMalformedJson(t *testing.T) {
 	assert.Contains(t, result, `"a"`)
 	assert.Contains(t, result, `"b"`)
 }
+
+func TestCleanTerragruntJSONPreservesLargeIntegers(t *testing.T) {
+	t.Parallel()
+
+	out, err := terragrunt.CleanTerragruntJSON(`{"id":9007199254740993}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, `"id": 9007199254740993`)
+}
+
+func TestCleanTerragruntJSONRejectsTrailingData(t *testing.T) {
+	t.Parallel()
+
+	_, err := terragrunt.CleanTerragruntJSON("{\"a\":1}\n{\"b\":2}")
+	require.Error(t, err)
+}

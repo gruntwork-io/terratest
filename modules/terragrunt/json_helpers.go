@@ -2,6 +2,8 @@ package terragrunt
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"regexp"
 	"strings"
 )
@@ -160,10 +162,19 @@ func CleanTerragruntJSON(input string) (string, error) {
 		return "", err
 	}
 
-	// Parse JSON
+	// Parse JSON. UseNumber keeps numeric literals exact instead of rounding them through float64.
 	var jsonObj any
-	if err := json.Unmarshal([]byte(cleaned), &jsonObj); err != nil {
+
+	decoder := json.NewDecoder(strings.NewReader(cleaned))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(&jsonObj); err != nil {
 		return "", err
+	}
+
+	// Reject trailing data after the first JSON value, as json.Unmarshal does.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return "", errors.New("unexpected data after top-level JSON value")
 	}
 
 	// Format JSON output with indentation

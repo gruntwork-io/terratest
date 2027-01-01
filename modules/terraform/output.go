@@ -3,7 +3,9 @@ package terraform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -40,7 +42,10 @@ func OutputContext(t testing.TestingT, ctx context.Context, options *Options, ke
 func OutputContextE(t testing.TestingT, ctx context.Context, options *Options, key string) (string, error) {
 	var val any
 
-	err := OutputStructContextE(t, ctx, options, key, &val)
+	out, err := OutputJSONContextE(t, ctx, options, key)
+	if err == nil {
+		err = unmarshalOutputValue(out, &val)
+	}
 
 	return fmt.Sprintf("%v", val), err
 }
@@ -227,7 +232,7 @@ func OutputListContextE(t testing.TestingT, ctx context.Context, options *Option
 
 	var output any
 
-	if err := json.Unmarshal([]byte(out), &output); err != nil {
+	if err := unmarshalOutputValue(out, &output); err != nil {
 		return nil, err
 	}
 
@@ -270,17 +275,21 @@ func OutputMapContextE(t testing.TestingT, ctx context.Context, options *Options
 
 	outputMap := map[string]any{}
 
-	if err := json.Unmarshal([]byte(out), &outputMap); err != nil {
+	if err := unmarshalOutputValue(out, &outputMap); err != nil {
 		return nil, err
 	}
 
-	resultMap := make(map[string]string)
+	return stringifyOutputMap(outputMap), nil
+}
+
+func stringifyOutputMap(outputMap map[string]any) map[string]string {
+	resultMap := make(map[string]string, len(outputMap))
 
 	for k, v := range outputMap {
 		resultMap[k] = fmt.Sprintf("%v", v)
 	}
 
-	return resultMap, nil
+	return resultMap
 }
 
 // OutputForKeysContext calls terraform output for the given key list and returns values as a map.
@@ -400,6 +409,66 @@ func OutputAllContextE(t testing.TestingT, ctx context.Context, options *Options
 	return OutputForKeysContextE(t, ctx, options, nil)
 }
 
+// unmarshalUseNumber is json.Unmarshal, except that numbers decoded into an any are json.Number, so they keep
+// their exact literal (9007199254740993) instead of a rounded float64.
+func unmarshalUseNumber(data string, v any) error {
+	decoder := json.NewDecoder(strings.NewReader(data))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(v); err != nil {
+		return err
+	}
+
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected data after top-level JSON value")
+	}
+
+	return nil
+}
+
+// unmarshalOutputValue decodes a Terraform output for the string-returning helpers. Integer literals stay exact
+// (1000000, 9007199254740993); any other number is formatted as a float64, as before, so computed decimals such
+// as 1/3 do not come back with every digit Terraform printed.
+func unmarshalOutputValue(data string, v any) error {
+	if err := unmarshalUseNumber(data, v); err != nil {
+		return err
+	}
+
+	switch p := v.(type) {
+	case *any:
+		*p = floatifyDecimals(*p)
+	case *map[string]any:
+		*p = floatifyDecimals(*p).(map[string]any)
+	}
+
+	return nil
+}
+
+func floatifyDecimals(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if !strings.ContainsAny(x.String(), ".eE") {
+			return x
+		}
+
+		if f, err := x.Float64(); err == nil {
+			return f
+		}
+
+		return x
+	case []any:
+		for i := range x {
+			x[i] = floatifyDecimals(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = floatifyDecimals(x[k])
+		}
+	}
+
+	return v
+}
+
 // cleanJSON removes ANSI characters from the JSON and normalizes formatting.
 func cleanJSON(input string) (string, error) {
 
@@ -422,7 +491,7 @@ func cleanJSON(input string) (string, error) {
 
 	var jsonObj any
 
-	if err := json.Unmarshal([]byte(ansiClean), &jsonObj); err != nil {
+	if err := unmarshalUseNumber(ansiClean, &jsonObj); err != nil {
 		return "", err
 	}
 

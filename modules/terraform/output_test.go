@@ -490,3 +490,36 @@ func TestOutputWithDebugLogLevel(t *testing.T) {
 	}, "map_of_objects")
 	require.NoError(t, err)
 }
+
+func TestOutputLargeNumbers(t *testing.T) {
+	t.Parallel()
+
+	testFolder, err := files.CopyTerraformFolderToTemp("../../test/fixtures/terraform-output-large-numbers", t.Name())
+	require.NoError(t, err)
+
+	options := &terraform.Options{
+		TerraformDir: testFolder,
+	}
+
+	terraform.InitAndApplyContext(t, context.Background(), options)
+
+	require.Equal(t, "1000000", terraform.OutputContext(t, context.Background(), options, "million"))
+	require.Equal(t, "9007199254740993", terraform.OutputContext(t, context.Background(), options, "big"))
+
+	require.Equal(t,
+		[]string{"1000000", "9007199254740993", "1.5"},
+		terraform.OutputListContext(t, context.Background(), options, "list"))
+
+	require.Equal(t,
+		map[string]string{"million": "1000000", "big": "9007199254740993"},
+		terraform.OutputMapContext(t, context.Background(), options, "map"))
+
+	var obj struct {
+		ID int64 `json:"id"`
+	}
+
+	terraform.OutputStructContext(t, context.Background(), options, "object", &obj)
+	require.Equal(t, int64(9007199254740993), obj.ID)
+
+	require.Contains(t, terraform.OutputJSONContext(t, context.Background(), options, "object"), "9007199254740993")
+}
