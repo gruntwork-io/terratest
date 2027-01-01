@@ -339,3 +339,18 @@ func TestDoWithRetryContextEDoesNotWaitAfterLastAttempt(t *testing.T) {
 		})
 	}
 }
+
+func TestDoWithRetryContextEDoesNotWaitContextExpiresDuringLastAttempt(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err := retry.DoWithRetryContextE(t, ctx, "expires", 0, time.Second, func() (string, error) {
+		<-ctx.Done()
+
+		return "", errors.New("transient")
+	})
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
