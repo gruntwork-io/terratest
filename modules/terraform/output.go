@@ -3,7 +3,9 @@ package terraform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -422,8 +424,17 @@ func cleanJSON(input string) (string, error) {
 
 	var jsonObj any
 
-	if err := json.Unmarshal([]byte(ansiClean), &jsonObj); err != nil {
+	// UseNumber keeps numeric literals exact instead of rounding them through float64.
+	decoder := json.NewDecoder(strings.NewReader(ansiClean))
+	decoder.UseNumber()
+
+	if err := decoder.Decode(&jsonObj); err != nil {
 		return "", err
+	}
+
+	// Reject trailing data after the first JSON value, as json.Unmarshal does.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return "", errors.New("unexpected data after top-level JSON value")
 	}
 
 	normalized, err := json.MarshalIndent(jsonObj, "", "  ")
