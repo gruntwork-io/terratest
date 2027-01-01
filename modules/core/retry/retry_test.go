@@ -175,6 +175,80 @@ func TestDoInBackgroundUntilStopped(t *testing.T) {
 	assert.Equal(t, 3, counter)
 }
 
+func doneReturns(done retry.Done) <-chan struct{} {
+	returned := make(chan struct{})
+
+	go func() {
+		done.Done()
+		close(returned)
+	}()
+
+	return returned
+}
+
+func TestDoInBackgroundUntilStoppedDoneAfterContextCancelled(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	done := retry.DoInBackgroundUntilStoppedContext(t, ctx, t.Name(), time.Millisecond, func() {})
+
+	select {
+	case <-doneReturns(done):
+	case <-time.After(2 * time.Second):
+		require.Fail(t, "Done() blocked after the context was cancelled")
+	}
+}
+
+func TestDoInBackgroundUntilStoppedDoneAfterContextCancelledDuringSleep(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	started := make(chan struct{})
+	done := retry.DoInBackgroundUntilStoppedContext(t, ctx, t.Name(), time.Hour, func() { close(started) })
+
+	<-started
+	cancel()
+
+	select {
+	case <-doneReturns(done):
+	case <-time.After(2 * time.Second):
+		require.Fail(t, "Done() blocked after the context was cancelled")
+	}
+}
+
+func TestDoInBackgroundUntilStoppedDoneWaitsForRunningAction(t *testing.T) {
+	t.Parallel()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	done := retry.DoInBackgroundUntilStoppedContext(t, context.Background(), t.Name(), time.Hour, func() {
+		close(started)
+		<-release
+	})
+
+	<-started
+
+	returned := doneReturns(done)
+
+	select {
+	case <-returned:
+		require.Fail(t, "Done() returned while the action was still running")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(release)
+
+	select {
+	case <-returned:
+	case <-time.After(2 * time.Second):
+		require.Fail(t, "Done() did not return after the action finished")
+	}
+}
+
 func TestDoWithRetryableErrors(t *testing.T) {
 	t.Parallel()
 

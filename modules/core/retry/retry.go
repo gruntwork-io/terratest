@@ -182,12 +182,17 @@ func DoWithRetryableErrorsContextE(t testing.TestingT, ctx context.Context, acti
 
 // Done can be stopped.
 type Done struct {
-	stop chan bool
+	stop     chan bool
+	finished chan struct{}
 }
 
-// Done stops the execution.
+// Done stops the execution. It waits for an action that is currently running to complete, and returns immediately
+// if the background goroutine has already exited (for example, because its context was cancelled).
 func (done Done) Done() {
-	done.stop <- true
+	select {
+	case done.stop <- true:
+	case <-done.finished:
+	}
 }
 
 // DoInBackgroundUntilStoppedContext runs the specified action in the background (in a goroutine) repeatedly, waiting
@@ -195,8 +200,11 @@ func (done Done) Done() {
 // the returned value. The ctx parameter supports cancellation and timeouts.
 func DoInBackgroundUntilStoppedContext(t testing.TestingT, ctx context.Context, actionDescription string, sleepBetweenRepeats time.Duration, action func()) Done {
 	stop := make(chan bool)
+	finished := make(chan struct{})
 
 	go func() {
+		defer close(finished)
+
 		for {
 			select {
 			case <-ctx.Done():
@@ -225,7 +233,7 @@ func DoInBackgroundUntilStoppedContext(t testing.TestingT, ctx context.Context, 
 		}
 	}()
 
-	return Done{stop: stop}
+	return Done{stop: stop, finished: finished}
 }
 
 // TimeoutExceeded is an error that occurs when a timeout is exceeded.
