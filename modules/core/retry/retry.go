@@ -120,6 +120,8 @@ func DoWithRetryInterfaceContextE(t testing.TestingT, ctx context.Context, actio
 		}
 
 		if i == maxRetries {
+			logger.Default.Logf(t, "%s returned an error: %s.", actionDescription, err.Error())
+
 			break
 		}
 
