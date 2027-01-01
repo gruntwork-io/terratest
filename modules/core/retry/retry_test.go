@@ -319,11 +319,12 @@ func (count ErrorCounter) Error() string {
 func TestDoWithRetryContextEDoesNotWaitAfterLastAttempt(t *testing.T) {
 	t.Parallel()
 
-	for _, maxRetries := range []int{0, 2} {
+	// The timeout is shorter than the total wait only if the function sleeps after the last attempt.
+	for maxRetries, timeout := range map[int]time.Duration{0: 200 * time.Millisecond, 2: time.Second} {
 		t.Run(strconv.Itoa(maxRetries), func(t *testing.T) {
 			t.Parallel()
 
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			defer cancel()
 
 			calls := 0
