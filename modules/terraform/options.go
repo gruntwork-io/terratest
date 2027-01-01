@@ -48,8 +48,11 @@ type Options struct {
 	Stdin            io.Reader         // Optional stdin to pass to Terraform commands
 	WarningsAsErrors map[string]string // Terraform warning messages that should be treated as errors. The keys are a regexp to match against the warning and the value is what to display to a user if that warning is matched.
 	Logger           *logger.Logger    // Set a non-default logger that should be used. See the logger package for more info.
-	BackendConfig    map[string]any    // The vars to pass to the terraform init command for extra configuration for the backend. If a var is nil, it will be formatted as `--backend-config=var` instead of `--backend-config=var=null`
-	EnvVars          map[string]string // Environment variables to set when running Terraform
+	// The vars to pass to the terraform init command for extra configuration for the backend. If a var is nil, it will
+	// be formatted as `--backend-config=var` instead of `--backend-config=var=null`. Strings in lists and maps/objects
+	// are escaped for HCL, so pass them exactly as Terraform should receive them.
+	BackendConfig map[string]any
+	EnvVars       map[string]string // Environment variables to set when running Terraform
 
 	// The vars to pass to Terraform commands using the -var option. Note that terraform does not support passing `null`
 	// as a variable value through the command line. That is, if you use `map[string]any{"foo": nil}` as `Vars`,
@@ -58,6 +61,7 @@ type Options struct {
 	// map[string]any{
 	//     "foo": map[string]any{"bar": nil},
 	// }
+	// Strings in lists and maps/objects are escaped for HCL, so pass them exactly as Terraform should receive them.
 	Vars map[string]any
 
 	RetryableTerraformErrors map[string]string // If Terraform apply fails with one of these (transient) errors, retry. The keys are a regexp to match against the error and the message is what to display to a user if that error is matched.

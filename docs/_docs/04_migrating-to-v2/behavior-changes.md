@@ -3,17 +3,16 @@ layout: collection-browser-doc
 title: Behavior changes
 category: migrating-to-v2
 excerpt: >-
-  The two v2 changes the compiler will not find for you. Both are in the
-  k8s module.
+  The v2 changes the compiler will not find for you, in the k8s and terraform
+  modules.
 tags: ["migration", "v2"]
 order: 403
 nav_title: Documentation
 nav_title_link: /docs/
 ---
 
-Everything else in the v2 migration is a compile error. These two are not:
-your code builds and behaves differently. Both are in `k8s`, so skip this
-page if you do not use it, and see the [v2
+Everything else in the v2 migration is a compile error. These changes are not:
+your code builds and behaves differently. See the [v2
 overview]({{site.baseurl}}/docs/migrating-to-v2/overview/) for the rest of
 the migration.
 
@@ -85,3 +84,33 @@ options := k8s.NewKubectlOptionsWithInClusterAuth()
 
 If you need a `rest.Config` at runtime, keep building one, but rebuild it
 in each stage rather than saving it.
+
+## Nested strings in `Vars`, `VarInline`, and `BackendConfig` are escaped for HCL
+
+Strings nested inside lists and maps (including map keys) passed via
+`terraform.Options.Vars`, `terraform.VarInline`, or `BackendConfig` (in
+`terraform` and `terragrunt`) are now escaped for HCL before being passed on
+the command line. Backslashes, quotes, newlines, carriage returns, tabs,
+`${`, and `%{` are escaped so the module receives the string as written.
+
+Previously, these strings were wrapped in quotes without escaping, so callers
+had to pre-escape them by hand to avoid HCL parse errors or unintended
+interpolation.
+
+**What to do.** If you escape strings inside lists or maps yourself before
+setting them in `Vars`, `VarInline`, or `BackendConfig`, remove that escaping
+and pass the string as the module should receive it:
+
+```go
+// Before
+Vars: map[string]any{
+    "items": []string{`\"x\"`, `$${aws:username}`},
+}
+
+// After
+Vars: map[string]any{
+    "items": []string{`"x"`, `${aws:username}`},
+}
+```
+
+Top-level string values are not quoted and need no change.
