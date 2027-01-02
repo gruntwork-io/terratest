@@ -204,6 +204,10 @@ func UnmarshalK8SYamlE(t testing.TestingT, yamlData string, destinationObj any) 
 			return err
 		}
 
+		if rawYaml == nil {
+			return nil
+		}
+
 		if reflect.TypeOf(rawYaml).Kind() == reflect.Slice {
 			return ErrYAMLRootIsArray
 		}
@@ -231,6 +235,10 @@ func UnmarshalK8SYamlE(t testing.TestingT, yamlData string, destinationObj any) 
 			}
 
 			return err
+		}
+
+		if rawYaml == nil {
+			continue
 		}
 
 		jsonData, err := json.Marshal(rawYaml)
