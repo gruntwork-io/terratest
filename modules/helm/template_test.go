@@ -160,6 +160,47 @@ func TestUnmarshall(t *testing.T) {
 		helm.UnmarshalK8SYaml(t, string(b), &deployment)
 		assert.Equal(t, "nginx-deployment", deployment.Name)
 	})
+	t.Run("EmptyDocument", func(t *testing.T) {
+		t.Parallel()
+
+		const comments = "---\n# Source: demo/templates/ingress.yaml\n# Ingress for the demo app\n"
+
+		const config = "---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n"
+
+		t.Run("Single", func(t *testing.T) {
+			t.Parallel()
+
+			var deployment appsv1.Deployment
+
+			deployment.Name = "original"
+
+			for _, input := range []string{"---", "---\n---\n---", comments + config} {
+				require.NoError(t, helm.UnmarshalK8SYamlE(t, input, &deployment))
+				assert.Equal(t, "original", deployment.Name)
+			}
+		})
+		t.Run("Slice", func(t *testing.T) {
+			t.Parallel()
+
+			for _, input := range []string{config + comments, comments + config} {
+				var configs []corev1.ConfigMap
+				require.NoError(t, helm.UnmarshalK8SYamlE(t, input, &configs))
+				require.Len(t, configs, 1)
+				assert.Equal(t, "demo", configs[0].Name)
+			}
+		})
+		t.Run("Filtered", func(t *testing.T) {
+			t.Parallel()
+
+			var configs []corev1.ConfigMap
+
+			check := func(v corev1.ConfigMap) bool { return v.Kind == "ConfigMap" }
+			require.NoError(t, helm.UnmarshalK8SYamlsE(t, config+comments, &configs, check))
+			require.Len(t, configs, 1)
+			assert.Equal(t, "demo", configs[0].Name)
+			require.ErrorIs(t, helm.UnmarshalK8SYamlsE(t, comments, &configs, check), helm.ErrNoMatchingData)
+		})
+	})
 	t.Run("Multiple", func(t *testing.T) {
 		t.Parallel()
 
